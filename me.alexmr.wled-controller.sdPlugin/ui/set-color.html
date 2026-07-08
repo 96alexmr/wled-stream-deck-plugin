@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Set Color</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #1e1e1e; color: #ccc; font-family: system-ui, sans-serif; font-size: 13px; padding: 16px; }
+    label { display: block; margin-bottom: 4px; color: #888; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+    input[type="text"], input[type="number"] { width: 100%; padding: 7px 10px; background: #2a2a2a; border: 1px solid #3a3a3a; border-radius: 4px; color: #eee; font-size: 13px; outline: none; }
+    input:focus { border-color: #555; }
+    .field { margin-bottom: 14px; }
+    .hint { margin-top: 6px; color: #555; font-size: 11px; }
+    .rgb-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 14px; }
+    .rgb-row .field { margin-bottom: 0; }
+    input[type="color"] { width: 100%; height: 36px; padding: 2px; background: #2a2a2a; border: 1px solid #3a3a3a; border-radius: 4px; cursor: pointer; outline: none; }
+    .device-status { margin-top: 6px; font-size: 11px; padding: 3px 7px; border-radius: 3px; display: none; }
+    .device-status.ok  { color: #98c379; background: rgba(152,195,121,0.08); }
+    .device-status.err { color: #e06c75; background: rgba(224,108,117,0.08); }
+  </style>
+</head>
+<body>
+  <div class="field">
+    <label for="wledIp">WLED IP Address</label>
+    <input id="wledIp" type="text" placeholder="192.168.1.100" spellcheck="false" />
+    <div id="deviceStatus" class="device-status"></div>
+  </div>
+
+  <div class="field">
+    <label>Color Picker</label>
+    <input id="colorPicker" type="color" value="#ffffff" />
+    <p class="hint">Or enter R / G / B values below (0–255).</p>
+  </div>
+
+  <div class="rgb-row">
+    <div class="field">
+      <label for="r">R</label>
+      <input id="r" type="number" min="0" max="255" value="255" />
+    </div>
+    <div class="field">
+      <label for="g">G</label>
+      <input id="g" type="number" min="0" max="255" value="255" />
+    </div>
+    <div class="field">
+      <label for="b">B</label>
+      <input id="b" type="number" min="0" max="255" value="255" />
+    </div>
+  </div>
+
+  <script>
+    var ws, uuid;
+
+    function connectElgatoStreamDeckSocket(port, inUUID, registerEvent, info, actionInfo) {
+      uuid = inUUID;
+      ws = new WebSocket("ws://localhost:" + port);
+
+      ws.onopen = function () {
+        ws.send(JSON.stringify({ event: registerEvent, uuid: inUUID }));
+        ws.send(JSON.stringify({ event: "getSettings", context: uuid }));
+      };
+
+      ws.onmessage = function (evt) {
+        var msg = JSON.parse(evt.data);
+        if (msg.event === "didReceiveSettings") {
+          loadFromSettings(msg.payload.settings || {});
+        }
+      };
+    }
+
+    function checkDevice(ip) {
+      var el = document.getElementById("deviceStatus");
+      if (!ip) { el.style.display = "none"; return; }
+      el.className = "device-status";
+      el.textContent = "Connecting…";
+      el.style.display = "block";
+      fetch("http://" + ip + "/json/info", { signal: AbortSignal.timeout(3000) })
+        .then(function (r) { return r.json(); })
+        .then(function (info) {
+          el.textContent = "✓ " + (info.name || "WLED Device");
+          el.className = "device-status ok";
+        })
+        .catch(function () {
+          el.textContent = "✗ Device not found";
+          el.className = "device-status err";
+        });
+    }
+
+    function clamp(v) { return Math.min(255, Math.max(0, Math.round(Number(v) || 0))); }
+
+    function toHex(r, g, b) {
+      return "#" + [r, g, b].map(function (n) { return clamp(n).toString(16).padStart(2, "0"); }).join("");
+    }
+
+    function fromHex(hex) {
+      var n = parseInt(hex.replace("#", ""), 16);
+      return { r: (n >> 16) & 0xff, g: (n >> 8) & 0xff, b: n & 0xff };
+    }
+
+    function loadFromSettings(s) {
+      if (s.wledIp) {
+        document.getElementById("wledIp").value = s.wledIp;
+        checkDevice(s.wledIp);
+      }
+      var r = s.r !== undefined ? s.r : 255;
+      var g = s.g !== undefined ? s.g : 255;
+      var b = s.b !== undefined ? s.b : 255;
+      document.getElementById("r").value = r;
+      document.getElementById("g").value = g;
+      document.getElementById("b").value = b;
+      document.getElementById("colorPicker").value = toHex(r, g, b);
+    }
+
+    function save() {
+      if (!ws) return;
+      var r = clamp(document.getElementById("r").value);
+      var g = clamp(document.getElementById("g").value);
+      var b = clamp(document.getElementById("b").value);
+      var ip = document.getElementById("wledIp").value.trim();
+      ws.send(JSON.stringify({ event: "setSettings", context: uuid, payload: { wledIp: ip, r: r, g: g, b: b } }));
+    }
+
+    document.getElementById("colorPicker").addEventListener("input", function () {
+      var c = fromHex(this.value);
+      document.getElementById("r").value = c.r;
+      document.getElementById("g").value = c.g;
+      document.getElementById("b").value = c.b;
+      save();
+    });
+
+    ["r", "g", "b"].forEach(function (id) {
+      document.getElementById(id).addEventListener("input", function () {
+        var r = clamp(document.getElementById("r").value);
+        var g = clamp(document.getElementById("g").value);
+        var b = clamp(document.getElementById("b").value);
+        document.getElementById("colorPicker").value = toHex(r, g, b);
+        save();
+      });
+    });
+
+    document.getElementById("wledIp").addEventListener("blur", function () {
+      save();
+      checkDevice(this.value.trim());
+    });
+  </script>
+</body>
+</html>

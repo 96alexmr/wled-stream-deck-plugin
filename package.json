@@ -1,0 +1,27 @@
+{
+  "name": "me.alexmr.wled-controller",
+  "version": "1.0.0",
+  "description": "Stream Deck plugin for controlling WLED over the network",
+  "scripts": {
+    "build": "rollup -c --bundleConfigAsCjs",
+    "watch": "rollup -c --watch --bundleConfigAsCjs",
+    "link": "npm run build && streamdeck link me.alexmr.wled-controller.sdPlugin"
+  },
+  "type": "module",
+  "dependencies": {
+    "@elgato/streamdeck": "^2.1.0",
+    "tslib": "^2.8.1"
+  },
+  "devDependencies": {
+    "@rollup/plugin-commonjs": "^29.0.3",
+    "@rollup/plugin-node-resolve": "^16.0.3",
+    "@rollup/plugin-typescript": "^12.3.0",
+    "@tsconfig/node20": "^20.1.9",
+    "@types/node": "^26.0.1",
+    "archiver": "^5.3.2",
+    "rollup": "^4.62.2",
+    "rollup-plugin-delete": "^3.0.2",
+    "sharp": "^0.35.3",
+    "typescript": "^6.0.3"
+  }
+}

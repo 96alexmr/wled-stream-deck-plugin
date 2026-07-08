@@ -1,0 +1,4 @@
+node_modules/
+me.alexmr.wled-controller.sdPlugin/logs/
+me.alexmr.wled-controller.sdPlugin/app.js
+*.streamDeckPlugin

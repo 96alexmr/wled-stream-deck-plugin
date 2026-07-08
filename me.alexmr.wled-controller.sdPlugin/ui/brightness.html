@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Set Brightness</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #1e1e1e; color: #ccc; font-family: system-ui, sans-serif; font-size: 13px; padding: 16px; }
+    label { display: block; margin-bottom: 4px; color: #888; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+    input[type="text"] { width: 100%; padding: 7px 10px; background: #2a2a2a; border: 1px solid #3a3a3a; border-radius: 4px; color: #eee; font-size: 13px; outline: none; }
+    input[type="text"]:focus { border-color: #555; }
+    .field { margin-bottom: 14px; }
+    .device-status { margin-top: 6px; font-size: 11px; padding: 3px 7px; border-radius: 3px; display: none; }
+    .device-status.ok  { color: #98c379; background: rgba(152,195,121,0.08); }
+    .device-status.err { color: #e06c75; background: rgba(224,108,117,0.08); }
+    .slider-row { display: flex; align-items: center; gap: 10px; }
+    input[type="range"] { flex: 1; accent-color: #61afef; }
+    .pct-display { min-width: 38px; text-align: right; color: #eee; font-size: 14px; font-weight: 600; }
+    .hint { margin-top: 6px; color: #555; font-size: 11px; }
+  </style>
+</head>
+<body>
+  <div class="field">
+    <label for="wledIp">WLED IP Address</label>
+    <input id="wledIp" type="text" placeholder="192.168.1.100" spellcheck="false" />
+    <div id="deviceStatus" class="device-status"></div>
+  </div>
+
+  <div class="field">
+    <label for="brightnessSlider">Brightness</label>
+    <div class="slider-row">
+      <input id="brightnessSlider" type="range" min="1" max="255" value="128" />
+      <span id="pctDisplay" class="pct-display">50%</span>
+    </div>
+    <p class="hint">Button label will show the brightness percentage.</p>
+  </div>
+
+  <script>
+    var ws, uuid;
+
+    function connectElgatoStreamDeckSocket(port, inUUID, registerEvent, info, actionInfo) {
+      uuid = inUUID;
+      ws = new WebSocket("ws://localhost:" + port);
+
+      ws.onopen = function () {
+        ws.send(JSON.stringify({ event: registerEvent, uuid: inUUID }));
+        ws.send(JSON.stringify({ event: "getSettings", context: uuid }));
+      };
+
+      ws.onmessage = function (evt) {
+        var msg = JSON.parse(evt.data);
+        if (msg.event === "didReceiveSettings") {
+          loadFromSettings(msg.payload.settings || {});
+        }
+      };
+    }
+
+    function checkDevice(ip) {
+      var el = document.getElementById("deviceStatus");
+      if (!ip) { el.style.display = "none"; return; }
+      el.className = "device-status";
+      el.textContent = "Connecting…";
+      el.style.display = "block";
+      fetch("http://" + ip + "/json/info", { signal: AbortSignal.timeout(3000) })
+        .then(function (r) { return r.json(); })
+        .then(function (info) {
+          el.textContent = "✓ " + (info.name || "WLED Device");
+          el.className = "device-status ok";
+        })
+        .catch(function () {
+          el.textContent = "✗ Device not found";
+          el.className = "device-status err";
+        });
+    }
+
+    function updatePctDisplay(value) {
+      document.getElementById("pctDisplay").textContent = Math.round((value / 255) * 100) + "%";
+    }
+
+    function loadFromSettings(s) {
+      if (s.wledIp) {
+        document.getElementById("wledIp").value = s.wledIp;
+        checkDevice(s.wledIp);
+      }
+      var bri = s.brightness !== undefined ? s.brightness : 128;
+      document.getElementById("brightnessSlider").value = bri;
+      updatePctDisplay(bri);
+    }
+
+    function save() {
+      if (!ws) return;
+      var ip = document.getElementById("wledIp").value.trim();
+      var bri = Number(document.getElementById("brightnessSlider").value);
+      ws.send(JSON.stringify({ event: "setSettings", context: uuid, payload: { wledIp: ip, brightness: bri } }));
+    }
+
+    document.getElementById("brightnessSlider").addEventListener("input", function () {
+      updatePctDisplay(Number(this.value));
+    });
+
+    document.getElementById("brightnessSlider").addEventListener("change", save);
+
+    document.getElementById("wledIp").addEventListener("blur", function () {
+      save();
+      checkDevice(this.value.trim());
+    });
+  </script>
+</body>
+</html>

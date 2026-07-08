@@ -1,0 +1,98 @@
+{
+  "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
+  "UUID": "me.alexmr.wled-controller",
+  "Name": "WLED Controller",
+  "Description": "Control your WLED devices from Stream Deck. Toggle power, select presets, change effects, and set colors.",
+  "Author": "Alex Robinson",
+  "Version": "1.0.0.0",
+  "SDKVersion": 3,
+  "Icon": "imgs/plugin/icon",
+  "Category": "WLED Controller",
+  "CategoryIcon": "imgs/plugin/category",
+  "CodePath": "app.js",
+  "Software": {
+    "MinimumVersion": "6.9"
+  },
+  "OS": [
+    { "Platform": "windows", "MinimumVersion": "10" }
+  ],
+  "Nodejs": {
+    "Version": "20"
+  },
+  "Actions": [
+    {
+      "UUID": "me.alexmr.wled-controller.power-toggle",
+      "Name": "Power Toggle",
+      "Tooltip": "Toggle WLED on or off",
+      "Icon": "imgs/actions/power/icon",
+      "Controllers": ["Keypad"],
+      "DisableAutomaticStates": true,
+      "UserTitleEnabled": false,
+      "PropertyInspectorPath": "ui/power-toggle.html",
+      "States": [
+        { "Name": "Off", "Image": "imgs/actions/power/off" },
+        { "Name": "On",  "Image": "imgs/actions/power/on"  }
+      ]
+    },
+    {
+      "UUID": "me.alexmr.wled-controller.select-preset",
+      "Name": "Select Preset",
+      "Tooltip": "Activate a saved WLED preset",
+      "Icon": "imgs/actions/preset/icon",
+      "Controllers": ["Keypad"],
+      "UserTitleEnabled": false,
+      "PropertyInspectorPath": "ui/select-preset.html",
+      "States": [
+        { "Name": "Preset", "Image": "imgs/actions/preset/key" }
+      ]
+    },
+    {
+      "UUID": "me.alexmr.wled-controller.select-effect",
+      "Name": "Select Effect",
+      "Tooltip": "Activate a WLED effect across all segments",
+      "Icon": "imgs/actions/effect/icon",
+      "Controllers": ["Keypad"],
+      "UserTitleEnabled": false,
+      "PropertyInspectorPath": "ui/select-effect.html",
+      "States": [
+        { "Name": "Effect", "Image": "imgs/actions/effect/key" }
+      ]
+    },
+    {
+      "UUID": "me.alexmr.wled-controller.set-color",
+      "Name": "Set Color",
+      "Tooltip": "Set a solid RGB color on WLED",
+      "Icon": "imgs/actions/color/icon",
+      "Controllers": ["Keypad"],
+      "UserTitleEnabled": false,
+      "PropertyInspectorPath": "ui/set-color.html",
+      "States": [
+        { "Name": "Color", "Image": "imgs/actions/color/key" }
+      ]
+    },
+    {
+      "UUID": "me.alexmr.wled-controller.brightness",
+      "Name": "Set Brightness",
+      "Tooltip": "Set WLED brightness to a specific level",
+      "Icon": "imgs/actions/brightness/icon",
+      "Controllers": ["Keypad"],
+      "UserTitleEnabled": false,
+      "PropertyInspectorPath": "ui/brightness.html",
+      "States": [
+        { "Name": "Brightness", "Image": "imgs/actions/brightness/key" }
+      ]
+    },
+    {
+      "UUID": "me.alexmr.wled-controller.status",
+      "Name": "WLED Status",
+      "Tooltip": "Shows live brightness and color. Press to refresh immediately.",
+      "Icon": "imgs/actions/status/icon",
+      "Controllers": ["Keypad"],
+      "UserTitleEnabled": false,
+      "PropertyInspectorPath": "ui/status.html",
+      "States": [
+        { "Name": "Status", "Image": "imgs/actions/status/key" }
+      ]
+    }
+  ]
+}

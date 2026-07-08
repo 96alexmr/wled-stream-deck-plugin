@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Select Effect</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #1e1e1e; color: #ccc; font-family: system-ui, sans-serif; font-size: 13px; padding: 16px; }
+    label { display: block; margin-bottom: 4px; color: #888; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+    input, select { width: 100%; padding: 7px 10px; background: #2a2a2a; border: 1px solid #3a3a3a; border-radius: 4px; color: #eee; font-size: 13px; outline: none; }
+    input:focus, select:focus { border-color: #555; }
+    .field { margin-bottom: 14px; }
+    .hint { margin-top: 6px; color: #555; font-size: 11px; }
+    button { width: 100%; padding: 8px; background: #3a3a3a; border: 1px solid #4a4a4a; border-radius: 4px; color: #ccc; font-size: 13px; cursor: pointer; }
+    button:hover { background: #444; }
+    .device-status { margin-top: 6px; font-size: 11px; padding: 3px 7px; border-radius: 3px; display: none; }
+    .device-status.ok  { color: #98c379; background: rgba(152,195,121,0.08); }
+    .device-status.err { color: #e06c75; background: rgba(224,108,117,0.08); }
+    .error { color: #e06c75; font-size: 11px; margin-top: 6px; display: none; }
+  </style>
+</head>
+<body>
+  <div class="field">
+    <label for="wledIp">WLED IP Address</label>
+    <input id="wledIp" type="text" placeholder="192.168.1.100" spellcheck="false" />
+    <div id="deviceStatus" class="device-status"></div>
+  </div>
+
+  <div class="field">
+    <button id="loadBtn" type="button">Load Effects from Device</button>
+    <p id="error" class="error"></p>
+  </div>
+
+  <div class="field" id="effectField" style="display:none">
+    <label for="effectSelect">Effect</label>
+    <select id="effectSelect">
+      <option value="">-- Select an effect --</option>
+    </select>
+    <p class="hint">Button label will show the effect name.</p>
+  </div>
+
+  <script>
+    var ws, uuid;
+    var currentSettings = {};
+
+    function connectElgatoStreamDeckSocket(port, inUUID, registerEvent, info, actionInfo) {
+      uuid = inUUID;
+      ws = new WebSocket("ws://localhost:" + port);
+
+      ws.onopen = function () {
+        ws.send(JSON.stringify({ event: registerEvent, uuid: inUUID }));
+        ws.send(JSON.stringify({ event: "getSettings", context: uuid }));
+      };
+
+      ws.onmessage = function (evt) {
+        var msg = JSON.parse(evt.data);
+        if (msg.event === "didReceiveSettings") {
+          currentSettings = msg.payload.settings || {};
+          loadFromSettings(currentSettings);
+        }
+      };
+    }
+
+    function checkDevice(ip) {
+      var el = document.getElementById("deviceStatus");
+      if (!ip) { el.style.display = "none"; return; }
+      el.className = "device-status";
+      el.textContent = "Connecting…";
+      el.style.display = "block";
+      fetch("http://" + ip + "/json/info", { signal: AbortSignal.timeout(3000) })
+        .then(function (r) { return r.json(); })
+        .then(function (info) {
+          el.textContent = "✓ " + (info.name || "WLED Device");
+          el.className = "device-status ok";
+        })
+        .catch(function () {
+          el.textContent = "✗ Device not found";
+          el.className = "device-status err";
+        });
+    }
+
+    function loadFromSettings(s) {
+      if (s.wledIp) {
+        document.getElementById("wledIp").value = s.wledIp;
+        checkDevice(s.wledIp);
+      }
+      if (s.effectId !== undefined && s.effectName) {
+        var sel = document.getElementById("effectSelect");
+        sel.innerHTML = '<option value="">-- Select an effect --</option>';
+        var opt = document.createElement("option");
+        opt.value = s.effectId;
+        opt.textContent = s.effectName;
+        opt.selected = true;
+        sel.appendChild(opt);
+        document.getElementById("effectField").style.display = "block";
+      }
+    }
+
+    function save(effectId, effectName) {
+      if (!ws) return;
+      var ip = document.getElementById("wledIp").value.trim();
+      ws.send(JSON.stringify({ event: "setSettings", context: uuid, payload: { wledIp: ip, effectId: effectId, effectName: effectName } }));
+    }
+
+    document.getElementById("wledIp").addEventListener("blur", function () {
+      var ip = this.value.trim();
+      if (!ws) return;
+      if (ip !== currentSettings.wledIp) {
+        document.getElementById("effectSelect").innerHTML = '<option value="">-- Select an effect --</option>';
+        document.getElementById("effectField").style.display = "none";
+        currentSettings = { wledIp: ip };
+        ws.send(JSON.stringify({ event: "setSettings", context: uuid, payload: currentSettings }));
+      }
+      checkDevice(ip);
+    });
+
+    document.getElementById("loadBtn").addEventListener("click", function () {
+      var ip = document.getElementById("wledIp").value.trim();
+      var errEl = document.getElementById("error");
+      if (!ip) { errEl.textContent = "Enter an IP address first."; errEl.style.display = "block"; return; }
+      errEl.style.display = "none";
+
+      fetch("http://" + ip + "/json/effects", { signal: AbortSignal.timeout(5000) })
+        .then(function (r) { return r.json(); })
+        .then(function (effects) {
+          var sel = document.getElementById("effectSelect");
+          sel.innerHTML = '<option value="">-- Select an effect --</option>';
+          effects.forEach(function (name, index) {
+            var opt = document.createElement("option");
+            opt.value = index;
+            opt.textContent = name;
+            if (currentSettings.effectId == index) opt.selected = true;
+            sel.appendChild(opt);
+          });
+          document.getElementById("effectField").style.display = "block";
+        })
+        .catch(function (err) {
+          errEl.textContent = "Could not reach device: " + err.message;
+          errEl.style.display = "block";
+        });
+    });
+
+    document.getElementById("effectSelect").addEventListener("change", function () {
+      var sel = this;
+      var id = Number(sel.value);
+      var name = sel.options[sel.selectedIndex].textContent;
+      if (sel.value) save(id, name);
+    });
+  </script>
+</body>
+</html>

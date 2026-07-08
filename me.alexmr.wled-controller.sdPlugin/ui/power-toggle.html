@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Power Toggle</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #1e1e1e; color: #ccc; font-family: system-ui, sans-serif; font-size: 13px; padding: 16px; }
+    label { display: block; margin-bottom: 4px; color: #888; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; }
+    input { width: 100%; padding: 7px 10px; background: #2a2a2a; border: 1px solid #3a3a3a; border-radius: 4px; color: #eee; font-size: 13px; outline: none; }
+    input:focus { border-color: #555; }
+    .field { margin-bottom: 14px; }
+    .device-status { margin-top: 6px; font-size: 11px; padding: 3px 7px; border-radius: 3px; display: none; }
+    .device-status.ok  { color: #98c379; background: rgba(152,195,121,0.08); }
+    .device-status.err { color: #e06c75; background: rgba(224,108,117,0.08); }
+  </style>
+</head>
+<body>
+  <div class="field">
+    <label for="wledIp">WLED IP Address</label>
+    <input id="wledIp" type="text" placeholder="192.168.1.100" spellcheck="false" />
+    <div id="deviceStatus" class="device-status"></div>
+  </div>
+
+  <script>
+    var ws, uuid;
+
+    function connectElgatoStreamDeckSocket(port, inUUID, registerEvent, info, actionInfo) {
+      uuid = inUUID;
+      ws = new WebSocket("ws://localhost:" + port);
+
+      ws.onopen = function () {
+        ws.send(JSON.stringify({ event: registerEvent, uuid: inUUID }));
+        ws.send(JSON.stringify({ event: "getSettings", context: uuid }));
+      };
+
+      ws.onmessage = function (evt) {
+        var msg = JSON.parse(evt.data);
+        if (msg.event === "didReceiveSettings") {
+          var s = msg.payload.settings || {};
+          if (s.wledIp) {
+            document.getElementById("wledIp").value = s.wledIp;
+            checkDevice(s.wledIp);
+          }
+        }
+      };
+    }
+
+    function checkDevice(ip) {
+      var el = document.getElementById("deviceStatus");
+      if (!ip) { el.style.display = "none"; return; }
+      el.className = "device-status";
+      el.textContent = "Connecting…";
+      el.style.display = "block";
+      fetch("http://" + ip + "/json/info", { signal: AbortSignal.timeout(3000) })
+        .then(function (r) { return r.json(); })
+        .then(function (info) {
+          el.textContent = "✓ " + (info.name || "WLED Device");
+          el.className = "device-status ok";
+        })
+        .catch(function () {
+          el.textContent = "✗ Device not found";
+          el.className = "device-status err";
+        });
+    }
+
+    function save() {
+      if (!ws) return;
+      ws.send(JSON.stringify({
+        event: "setSettings",
+        context: uuid,
+        payload: { wledIp: document.getElementById("wledIp").value.trim() }
+      }));
+    }
+
+    document.getElementById("wledIp").addEventListener("blur", function () {
+      save();
+      checkDevice(this.value.trim());
+    });
+  </script>
+</body>
+</html>
