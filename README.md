@@ -1,5 +1,7 @@
 # WLED Controller for Stream Deck
 
+![WLED Controller for Stream Deck](docs/hero.png)
+
 Control your WLED LED devices directly from your Stream Deck — no app switching required.
 
 WLED Controller connects to any WLED device on your local network and puts your most-used lighting controls on your Stream Deck buttons. Whether you're streaming, gaming, or setting the mood, your lights are one press away.
