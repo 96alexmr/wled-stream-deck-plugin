@@ -36,7 +36,12 @@
     <select id="presetSelect">
       <option value="">-- Select a preset --</option>
     </select>
-    <p class="hint">Button label will show the preset name.</p>
+  </div>
+
+  <div class="field" id="labelField" style="display:none">
+    <label for="customLabel">Button Label</label>
+    <input id="customLabel" type="text" spellcheck="false" />
+    <p class="hint">Leave blank to use the preset name.</p>
   </div>
 
   <script>
@@ -79,6 +84,12 @@
         });
     }
 
+    function showLabelField(presetName) {
+      var labelInput = document.getElementById("customLabel");
+      labelInput.placeholder = presetName;
+      document.getElementById("labelField").style.display = "block";
+    }
+
     function loadFromSettings(s) {
       if (s.wledIp) {
         document.getElementById("wledIp").value = s.wledIp;
@@ -93,13 +104,16 @@
         opt.selected = true;
         sel.appendChild(opt);
         document.getElementById("presetField").style.display = "block";
+        document.getElementById("customLabel").value = s.customLabel || "";
+        showLabelField(s.presetName);
       }
     }
 
     function save(presetId, presetName) {
       if (!ws) return;
       var ip = document.getElementById("wledIp").value.trim();
-      ws.send(JSON.stringify({ event: "setSettings", context: uuid, payload: { wledIp: ip, presetId: presetId, presetName: presetName } }));
+      var customLabel = document.getElementById("customLabel").value.trim();
+      ws.send(JSON.stringify({ event: "setSettings", context: uuid, payload: { wledIp: ip, presetId: presetId, presetName: presetName, customLabel: customLabel } }));
     }
 
     document.getElementById("wledIp").addEventListener("blur", function () {
@@ -161,7 +175,18 @@
       var sel = this;
       var id = Number(sel.value);
       var name = sel.options[sel.selectedIndex].textContent;
-      if (sel.value) save(id, name);
+      if (sel.value) {
+        document.getElementById("customLabel").value = "";
+        showLabelField(name);
+        save(id, name);
+      }
+    });
+
+    document.getElementById("customLabel").addEventListener("input", function () {
+      var sel = document.getElementById("presetSelect");
+      var id = Number(sel.value);
+      var name = sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].textContent : "";
+      if (id) save(id, name);
     });
   </script>
 </body>

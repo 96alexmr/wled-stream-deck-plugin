@@ -7,21 +7,21 @@ import {
 } from "@elgato/streamdeck";
 import { activatePreset } from "../wled";
 
-type Settings = { wledIp?: string; presetId?: number; presetName?: string };
+type Settings = { wledIp?: string; presetId?: number; presetName?: string; customLabel?: string };
 
 @action({ UUID: "me.alexmr.wled-controller.select-preset" })
 export class SelectPreset extends SingletonAction<Settings> {
   async onWillAppear(ev: WillAppearEvent<Settings>): Promise<void> {
-    const { presetName } = ev.payload.settings;
+    const { presetName, customLabel } = ev.payload.settings;
     if (ev.action.isKey()) {
-      await ev.action.setTitle(presetName ?? "Preset");
+      await ev.action.setTitle(customLabel || presetName || "Preset");
     }
   }
 
   async onDidReceiveSettings(ev: DidReceiveSettingsEvent<Settings>): Promise<void> {
-    const { presetName } = ev.payload.settings;
+    const { presetName, customLabel } = ev.payload.settings;
     if (ev.action.isKey()) {
-      await ev.action.setTitle(presetName ?? "Preset");
+      await ev.action.setTitle(customLabel || presetName || "Preset");
     }
   }
 
