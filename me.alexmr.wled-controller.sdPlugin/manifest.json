@@ -4,7 +4,7 @@
   "Name": "WLED Controller",
   "Description": "Control your WLED devices from Stream Deck. Toggle power, select presets, change effects, and set colors.",
   "Author": "Alex Robinson",
-  "Version": "1.0.0.0",
+  "Version": "1.0.1.0",
   "SDKVersion": 3,
   "Icon": "imgs/plugin/icon",
   "Category": "WLED Controller",
