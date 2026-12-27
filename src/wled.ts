@@ -3,6 +3,7 @@ export interface WledState {
   bri: number;
   ps: number;
   seg: Array<{
+    id: number;
     fx: number;
     col: number[][];
   }>;
@@ -53,13 +54,19 @@ export async function activatePreset(ip: string, presetId: number): Promise<void
 
 export async function activateEffect(ip: string, effectId: number): Promise<void> {
   const state = await getState(ip);
-  const segments = state.seg.map((_, i) => ({ id: i, fx: effectId }));
+  const segments = state.seg.map(segment => ({
+    id: segment.id,
+    fx: effectId
+  }));
   await post(ip, "/state", { seg: segments });
 }
 
 export async function setColor(ip: string, r: number, g: number, b: number): Promise<void> {
   const state = await getState(ip);
-  const segments = state.seg.map((_, i) => ({ id: i, col: [[r, g, b]] }));
+  const segments = state.seg.map(segment => ({
+    id: segment.id,
+    col: [[r, g, b]]
+  }));
   await post(ip, "/state", { seg: segments });
 }
 
